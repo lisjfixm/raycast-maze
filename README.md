@@ -1,24 +1,33 @@
 # 光影迷宮（Raycasting 3D 迷宮）
 
-單檔 HTML5 的第一人稱 3D 迷宮遊戲，使用偽 3D Raycasting 引擎渲染，無任何外部依賴，開啟瀏覽器即可遊玩。支援桌面（鍵盤滑鼠）與移動端（觸控搖桿）。
+HTML5 第一人稱 3D 迷宮遊戲，使用偽 3D Raycasting 引擎渲染，無外部 CDN／框架依賴，開啟瀏覽器即可遊玩。支援桌面（鍵盤滑鼠）與移動端（觸控搖桿）。原始碼已拆分為多檔多資料夾。
 
 - 版本：v7.3.2
 - 語言：繁體中文（zh-TW）
-- 檔案：`raycast-maze.html`（單檔，約 16,831 行）
+- 進入點：`index.html`
+- 樣式：`css/style.css`（2,460 行）
+- 腳本：`js/`（30 支，13,603 行，依序載入共享全域作用域）
+- 舊版單檔：`raycast-maze.html`（單一 HTML 完整構建，保留供離線單檔使用）
 
 ## 快速開始
 
-直接用瀏覽器開啟 `raycast-maze.html` 即可，不需安裝或連網。
-
-```
-raycast-maze.html
-```
-
-或在本機啟動簡單伺服器後瀏覽（非必要，純本機檔案也可直接開啟）：
+本機直接開啟 `index.html` 即可；若瀏覽器擋本機腳本，啟一個簡單伺服器再開首頁。
 
 ```bash
 python3 -m http.server 8000
-# 開啟 http://localhost:8000/raycast-maze.html
+# 開啟 http://localhost:8000/
+```
+
+### 目錄結構
+
+```
+index.html                 進入點（畫面標記 + 依序載入腳本）
+css/style.css              全部樣式
+js/core/                   全域狀態、常數、設定、色盤
+js/features/               迷宮生成、渲染、戰鬥、敵人、道具、模式、天氣、特效
+js/ui/                     HUD、選單、設定、成就統計面板
+js/editor/                 地圖編輯器、存檔槽、模板、匯出匯入
+js/bootstrap/              跨檔匯出鏡像、載入流程、啟動迴圈
 ```
 
 ## 遊戲內容
@@ -195,7 +204,7 @@ python3 -m http.server 8000
 
 ## 技術說明
 
-- 純 HTML / CSS / JavaScript，單檔無外部資源
+- 純 HTML / CSS / JavaScript，無外部 CDN／框架／模型資源
 - Raycasting：DDA 射線步進、紋理對應、Sprite 排序渲染
 - 音效：WebAudio 即時合成（腳步、攻擊、環境、雷聲等），無音訊檔；音樂／音效／環境三軌獨立音量
 - 儲存：localStorage（設定、成就、統計、自訂地圖、存檔槽、每日最佳）
@@ -204,8 +213,10 @@ python3 -m http.server 8000
 ## 專案結構
 
 ```
-raycast-maze.html   # 唯一遊戲檔案（HTML + CSS + JS）
-index.html          # 入口跳轉頁
+index.html          # 進入點（標記 + 依序載入 js/ 腳本）
+css/style.css       # 全部樣式
+js/                 # 遊戲腳本（core / features / ui / editor / bootstrap）
+raycast-maze.html   # 舊版單一 HTML 完整構建（離線單檔保留）
 README.md           # 本說明
 ```
 

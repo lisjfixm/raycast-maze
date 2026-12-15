@@ -1,13 +1,769 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>光影迷宮（Raycasting 3D 迷宮）</title>
-<meta http-equiv="refresh" content="0; url=raycast-maze.html">
-<link rel="canonical" href="raycast-maze.html">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<p>光影迷宮 — 正在載入遊戲… <a href="raycast-maze.html">若未自動跳轉請按此</a></p>
+<div id="game-container">
+  <canvas id="game"></canvas>
+  <div id="endless-wave-chip"></div>
+  <div id="td-wave-chip"></div>
+  <div id="td-home-hp"><div class="td-home-label">家 HP</div><div class="td-home-bar"><div class="td-home-fill"></div></div></div>
+  <div id="er-room-chip"></div>
+  <div id="er-puzzle-hint"></div>
+  <div id="crosshair"></div>
+  <div id="fps">FPS: --</div>
+  <div id="res-state" style="display:none;"></div>
+  <div id="distance-hud">
+    <span id="exit-arrow">↑</span>
+    <span id="exit-dist">--m</span>
+  </div>
+  <div id="autoplay-status" style="display:none;">AI 自動遊玩中</div>
+  <div id="timer-hud">0:00.0</div>
+  <div id="gem-hud" style="display:none;">寶石 <span id="gem-count">0</span>/<span id="gem-total">0</span></div>
+  <div id="autoplay-info"></div>
+
+  <!-- 生命條 HUD -->
+  <div id="hp-hud">
+    <div class="hp-label"><span>生命值</span><span id="hp-text">100</span></div>
+    <div id="hp-bar-outer"><div id="hp-bar-inner"></div></div>
+    <div id="xp-bar-outer"><div id="xp-bar-inner"></div></div>
+    <div id="level-text">等級 1</div>
+  </div>
+  <!-- Boss HP 條 -->
+  <div id="boss-hud" style="display:none;">
+    <div id="boss-name">迷宮守護者</div>
+    <div id="boss-bar-outer"><div id="boss-bar-inner"></div></div>
+  </div>
+  <!-- 時段顯示 -->
+  <div id="dayphase-hud">白天</div>
+  <!-- 衝刺冷卻 / 彈藥 -->
+  <div id="dash-hud">衝刺就緒</div>
+  <div id="ammo-hud" style="display:none;">能量彈 x0</div>
+  <!-- 鑰匙 HUD -->
+  <div id="key-hud"><span class="key-icon"></span>鑰匙 <span id="key-count">0</span></div>
+  <!-- 增益狀態 -->
+  <div id="buffs-hud"></div>
+  <!-- 蹲下狀態指示 -->
+  <div id="crouch-hud">蹲下潛行</div>
+  <!-- v6.0：潛入偵測度條（左緣細條，僅潛入模式顯示） -->
+  <div id="stealth-detect-bar" style="display:none;">
+    <div id="stealth-detect-inner"></div>
+  </div>
+  <!-- v6.0：獵殺剩餘獵物 chip（頂部，僅獵殺模式顯示） -->
+  <div id="hunt-prey-chip" style="display:none;">剩餘獵物 0</div>
+  <!-- 傷害暗角 -->
+  <div id="damage-vignette"></div>
+  <!-- 後處理色偏覆蓋層 -->
+  <div id="postfx-overlay"></div>
+  <!-- 攻擊揮砍反饋 -->
+  <div id="attack-swing"></div>
+  <!-- 提示訊息 -->
+  <div id="toast-msg"></div>
+  <!-- 浮動文字（升級 / 時段切換） -->
+  <div id="float-text-layer"></div>
+  <!-- Boss 出現警告 -->
+  <div id="boss-warning"><span id="boss-warning-text">迷宮守護者 出現！</span></div>
+
+  <!-- 天氣 / 閃電 / 濃霧覆蓋層 -->
+  <canvas id="weather-canvas"></canvas>
+  <div id="fog-overlay"></div>
+  <div id="lightning-flash"></div>
+  <!-- 武器視角模型 -->
+  <canvas id="weapon-canvas" width="220" height="180"></canvas>
+  <!-- 成就通知 -->
+  <div id="ach-toast">
+    <div class="ach-label">成就解鎖</div>
+    <div><span class="ach-icon" id="ach-toast-icon">★</span><span class="ach-name" id="ach-toast-name"></span></div>
+    <div class="ach-desc" id="ach-toast-desc"></div>
+  </div>
+  <!-- 成就 / 統計面板 -->
+  <div id="ach-overlay">
+    <h2 id="ach-overlay-title">成就</h2>
+    <div class="ach-progress-summary" id="ach-summary"></div>
+    <div class="ach-tabs">
+      <button class="ach-tab active" data-tab="ach">成就</button>
+      <button class="ach-tab" data-tab="stats">統計</button>
+    </div>
+    <div class="ach-filter-row" id="ach-filter-row" style="display:none;">
+      <button class="ach-filter active" data-filter="all">全部</button>
+      <button class="ach-filter" data-filter="unlocked">已解鎖</button>
+      <button class="ach-filter" data-filter="locked">未解鎖</button>
+    </div>
+    <div class="ach-list" id="ach-list"></div>
+    <div class="stats-grid" id="stats-grid" style="display:none;"></div>
+    <button class="ach-back-btn" id="ach-back-btn">返回</button>
+  </div>
+
+  <div id="minimap-wrap">
+    <canvas id="minimap" width="140" height="140"></canvas>
+  </div>
+
+  <!-- 自動遊玩演算法切換列 -->
+  <div id="algo-bar">
+    <button data-algo="astar" class="active">A*</button>
+    <button data-algo="bfs">BFS</button>
+    <button data-algo="dfs">DFS</button>
+    <button data-algo="greedy">貪婪</button>
+    <button id="algo-compare-btn" title="同時顯示 4 種演算法路徑">對比</button>
+    <button id="algo-ghost-btn" title="幽靈玩家：跟隨最優路徑">幽靈</button>
+    <button id="algo-glow-btn" class="active" title="3D 路徑光帶">光帶</button>
+  </div>
+  <!-- 演算法對比數據 -->
+  <div id="algo-compare"></div>
+  <!-- 測試模式返回編輯器 -->
+  <button id="back-to-editor-btn">返回編輯器</button>
+
+  <!-- 桌面控制提示 -->
+  <div id="info-panel">
+    <div><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> 移動</div>
+    <div><span class="key">←</span><span class="key">→</span> 轉向 / 滑鼠</div>
+    <div><span class="key">空白</span>/<span class="key">左鍵</span> 攻擊</div>
+    <div><span class="key">Shift</span> 奔跑</div>
+    <div><span class="key">P</span> 自動遊玩</div>
+    <div><span class="key">M</span> 小地圖</div>
+    <div><span class="key">F</span> 手電筒</div>
+    <div><span class="key">Q</span> 衝刺 &nbsp; <span class="key">E</span> 能量彈</div>
+    <div><span class="key">C</span> 蹲下 &nbsp; <span class="key">G</span> 上帝視角</div>
+    <div><span class="key">Esc</span> 暫停</div>
+  </div>
+
+  <!-- 桌面手電筒滑桿 -->
+  <div id="torch-slider-wrap">
+    <label>手電筒強度</label>
+    <input type="range" id="torch-slider" min="0" max="100" value="60">
+  </div>
+
+  <!-- 道具欄（有怪模式專屬：護盾 / 手雷 / 炮彈） -->
+  <div id="item-bar">
+    <button class="item-btn" id="item-shield" data-kind="shield" title="護盾：啟動後 5 秒免疫傷害（數字鍵 1）">
+      <span class="item-name">護盾</span><span class="item-count" id="item-shield-count">0</span>
+    </button>
+    <button class="item-btn" id="item-grenade" data-kind="grenade" title="手雷：朝前方一定空間引爆，造成高額範圍傷害（數字鍵 2）">
+      <span class="item-name">手雷</span><span class="item-count" id="item-grenade-count">0</span>
+    </button>
+    <button class="item-btn" id="item-cannon" data-kind="cannon" title="炮彈：點擊開啟地圖瞄準，選定落點 1 秒後大範圍轟炸（數字鍵 3）">
+      <span class="item-name">炮彈</span><span class="item-count" id="item-cannon-count">0</span>
+    </button>
+    <!-- v3.0：冰霜手雷（數字鍵 4）/ 回溯捲軸（數字鍵 5） -->
+    <button class="item-btn" id="item-frostgrenade" data-kind="frostgrenade" title="冰霜手雷：朝前方拋出，落地半徑 3 格敵人凍結 2 秒（Boss 免疫）（數字鍵 4）">
+      <span class="item-name">霜雷</span><span class="item-count" id="item-frostgrenade-count">0</span>
+    </button>
+    <button class="item-btn" id="item-recall" data-kind="recall" title="回溯捲軸：立即回到最後一個寶石檢查點（數字鍵 5）">
+      <span class="item-name">回溯</span><span class="item-count" id="item-recall-count">0</span>
+    </button>
+  </div>
+
+  <!-- 炮彈瞄準層：半透明小地圖，只顯示地圖與玩家位置/指向 -->
+  <div id="cannon-aim" style="display:none;">
+    <canvas id="cannon-canvas"></canvas>
+    <div class="cannon-hint">點擊地圖選擇轟炸點（1 秒後爆炸）｜ Esc 取消</div>
+  </div>
+
+  <!-- 移動端觸控控制 -->
+  <div id="touch-controls">
+    <!-- 左側虛擬搖桿 -->
+    <div id="joystick-zone">
+      <div id="joystick-base">
+        <div id="joystick-knob"></div>
+      </div>
+    </div>
+    <!-- 右側轉向區 -->
+    <div id="look-zone"></div>
+    <!-- 按鈕 -->
+    <div class="touch-btn" id="btn-run" title="奔跑" aria-label="奔跑">
+      <span>速</span>
+      <span class="btn-label">奔跑</span>
+    </div>
+    <div class="touch-btn" id="btn-torch" title="手電筒" aria-label="手電筒">
+      <span>燈</span>
+      <span class="btn-label">手電筒</span>
+    </div>
+    <div class="touch-btn" id="btn-map" title="地圖" aria-label="地圖">
+      <span>圖</span>
+      <span class="btn-label">地圖</span>
+    </div>
+    <div class="touch-btn" id="btn-autoplay" title="自動遊玩" aria-label="自動遊玩">
+      <span style="font-size:16px;font-weight:bold;">AI</span>
+      <span class="btn-label">自動</span>
+    </div>
+    <div class="touch-btn" id="btn-god" title="上帝視角" aria-label="上帝視角">
+      <span style="font-size:18px;font-weight:bold;">神</span>
+      <span class="btn-label">上帝視角</span>
+    </div>
+    <div class="touch-btn" id="btn-attack" title="攻擊" aria-label="攻擊">
+      <span style="font-size:18px;font-weight:bold;">擊</span>
+      <span class="btn-label">攻擊</span>
+    </div>
+    <div class="touch-btn" id="btn-dash" title="衝刺" aria-label="衝刺">
+      <span style="font-size:16px;font-weight:bold;">閃</span>
+      <span class="btn-label">衝刺</span>
+    </div>
+    <div class="touch-btn" id="btn-shoot" title="能量彈射擊" aria-label="能量彈射擊">
+      <span style="font-size:16px;font-weight:bold;">彈</span>
+      <span class="btn-label">能量彈</span>
+    </div>
+    <div class="touch-btn" id="btn-pause" title="暫停" aria-label="暫停">
+      <span class="pause-icon"></span>
+      <span class="btn-label">暫停</span>
+    </div>
+    <!-- v7.0：塔防專用觸控鈕（預設隱藏，塔防模式由玩法側加上 .show 顯示；事件接線另接） -->
+    <div id="td-touch-row">
+      <div class="touch-btn td-touch-btn" id="td-btn-gun" title="槍塔：高射速單體攻擊" aria-label="槍塔">
+        <span>槍</span><span class="btn-label">槍塔</span>
+      </div>
+      <div class="touch-btn td-touch-btn" id="td-btn-ice" title="冰塔：減速範圍敵人" aria-label="冰塔">
+        <span>冰</span><span class="btn-label">冰塔</span>
+      </div>
+      <div class="touch-btn td-touch-btn" id="td-btn-cannon" title="砲塔：遠程範圍爆炸" aria-label="砲塔">
+        <span>砲</span><span class="btn-label">砲塔</span>
+      </div>
+      <div class="touch-btn td-touch-btn" id="td-btn-place" title="放置：在所選格子蓋塔" aria-label="放置">
+        <span>放</span><span class="btn-label">放置</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 移動端手電筒強度 -->
+  <div id="mobile-torch-wrap">
+    <span>燈</span>
+    <input type="range" id="mobile-torch-slider" min="0" max="100" value="60">
+  </div>
+
+  <!-- 開始畫面 -->
+  <div id="start-screen">
+    <canvas id="start-bg-canvas"></canvas>
+    <h1>光影迷宮</h1>
+    <div class="subtitle">Raycasting 3D 迷宮</div>
+    <div class="difficulty-row" id="difficulty-row">
+      <button class="diff-btn" data-diff="easy">簡單</button>
+      <button class="diff-btn active" data-diff="normal">普通</button>
+      <button class="diff-btn" data-diff="hard">困難</button>
+      <button class="diff-btn" data-diff="nightmare">噩夢</button>
+    </div>
+    <div class="diff-desc" id="diff-desc">手電筒正常 • 小地圖顯示寶石位置</div>
+    <div class="size-label">迷宮尺寸</div>
+    <div class="size-row" id="size-row">
+      <button class="size-btn" data-size="micro">迷你</button>
+      <button class="size-btn" data-size="tiny">極小</button>
+      <button class="size-btn" data-size="small">小</button>
+      <button class="size-btn" data-size="smallmid">中小</button>
+      <button class="size-btn active" data-size="medium">中</button>
+      <button class="size-btn" data-size="midlarge">中大</button>
+      <button class="size-btn" data-size="large">大</button>
+      <button class="size-btn" data-size="largeplus">頗大</button>
+      <button class="size-btn" data-size="huge">超大</button>
+      <button class="size-btn" data-size="enormous">極大</button>
+      <button class="size-btn" data-size="gigantic">巨型</button>
+      <button class="size-btn" data-size="colossal">浩瀚</button>
+      <button class="size-btn" data-size="limitless">無邊</button>
+      <button class="size-btn" data-size="infinite">無盡</button>
+      <button class="size-btn" data-size="eternal">永劫</button>
+    </div>
+    <!-- v2.4：進階生成選項（環路率 / 走廊密度 / 鏡射對稱） -->
+    <div class="size-label">進階生成</div>
+    <div class="size-row" id="maze-loop-row">
+      <button class="size-btn" data-loop="0">無環路</button>
+      <button class="size-btn" data-loop="0.03">普通環路</button>
+      <button class="size-btn" data-loop="0.08">多環路</button>
+    </div>
+    <div class="size-row" id="maze-branch-row">
+      <button class="size-btn" data-branch="corridor">單通道</button>
+      <button class="size-btn" data-branch="branch">多分支</button>
+    </div>
+    <div class="size-row" id="maze-sym-row">
+      <button class="size-btn" data-sym="off">不對稱</button>
+      <button class="size-btn" data-sym="on">鏡射對稱</button>
+    </div>
+    <div class="size-label">怪物模式</div>
+    <div class="size-row" id="monster-row">
+      <button class="size-btn active" data-monster="on">有怪</button>
+      <button class="size-btn" data-monster="none">無怪</button>
+    </div>
+    <div class="size-label" id="enemy-label">敵人數量</div>
+    <div class="size-row" id="enemy-row">
+      <button class="size-btn" data-enemy="none">無</button>
+      <button class="size-btn" data-enemy="few">少量</button>
+      <button class="size-btn active" data-enemy="normal">普通</button>
+      <button class="size-btn" data-enemy="many">大量</button>
+    </div>
+    <div class="size-label" id="boss-label">Boss</div>
+    <div class="size-row" id="boss-row">
+      <button class="size-btn active" data-boss="off">無 Boss</button>
+      <button class="size-btn" data-boss="on">有 Boss</button>
+    </div>
+    <!-- v3.0：遊戲模式開關列（計時挑戰 / 一命 / 每日迷宮） -->
+    <div class="size-label">模式</div>
+    <div class="size-row" id="mode-row">
+      <button class="size-btn" data-mode="timeAttack" title="計時挑戰：在限時內逃出迷宮">計時</button>
+      <button class="size-btn" data-mode="hardcore" title="一命模式：死亡即終局，無法復活">一命</button>
+      <button class="size-btn" data-mode="dailyMode" title="每日迷宮：當日固定種子生成">每日</button>
+      <button class="size-btn" data-mode="endlessMode" title="無盡模式：波次輪替，挑戰最長存活">無盡</button>
+      <button class="size-btn" data-mode="towerDefense" title="塔防：佈署防禦塔，守住家抵擋進攻">塔防</button>
+      <button class="size-btn" data-mode="escapeRoom" title="密室逃脫：解開開關與推箱謎題逃出">密室</button>
+      <button class="size-btn" data-mode="gemHunter" title="寶石獵殺：蒐集迷宮中所有寶石">寶石獵殺</button>
+      <button class="size-btn" data-mode="stealthMode" title="潛入：避開守衛視野，偷取寶物脫逃">潛入</button>
+      <button class="size-btn" data-mode="huntMode" title="獵殺：找出並擊殺全部精英目標">獵殺</button>
+    </div>
+    <div class="size-label">天氣</div>
+    <div class="weather-row" id="weather-row">
+      <button class="weather-btn active" data-weather="clear">晴天</button>
+      <button class="weather-btn" data-weather="rain">雨</button>
+      <button class="weather-btn" data-weather="fog">濃霧</button>
+      <button class="weather-btn" data-weather="storm">暴風雨</button>
+      <button class="weather-btn" data-weather="snow">雪</button>
+      <button class="weather-btn" data-weather="sand">沙塵</button>
+      <button class="weather-btn" data-weather="aurora">極光</button>
+    </div>
+    <div class="controls" id="start-controls">
+      載入中...
+    </div>
+    <button id="start-btn">進入迷宮</button>
+    <div class="start-secondary-row">
+      <button id="editor-btn" style="background:linear-gradient(135deg,#666,#444);">自訂地圖</button>
+      <button id="autoplay-btn" style="background:linear-gradient(135deg,#a4f,#82c);">AI 自動遊玩</button>
+      <button id="ach-btn" style="background:linear-gradient(135deg,#c93,#960);">成就與統計</button>
+    </div>
+    <div class="speed-row" id="speed-row" style="margin-top:6px; display:flex; flex-wrap:wrap; gap:5px; justify-content:center; align-items:center;">
+      <label style="font-size:13px; opacity:0.8;">AI 倍速</label>
+      <input type="hidden" id="speed-select" value="1">
+      <button type="button" class="speed-chip size-btn" data-speed="0.5" title="0.5x（慢動作）">0.5x</button>
+      <button type="button" class="speed-chip size-btn active" data-speed="1" title="1x（正常）">1x</button>
+      <button type="button" class="speed-chip size-btn" data-speed="1.5" title="1.5x">1.5x</button>
+      <button type="button" class="speed-chip size-btn" data-speed="2" title="2x">2x</button>
+      <button type="button" class="speed-chip size-btn" data-speed="5" title="5x">5x</button>
+      <button type="button" class="speed-chip size-btn" data-speed="10" title="10x">10x</button>
+      <button type="button" class="speed-chip size-btn" data-speed="20" title="20x（極速）">20x</button>
+      <button type="button" class="speed-chip size-btn" data-speed="50" title="50x">50x</button>
+      <button type="button" class="speed-chip size-btn" data-speed="100" title="100x（飛速）">100x</button>
+    </div>
+    <div id="start-info">版本 <span id="start-version">v7.3.2</span>　最佳時間 <span id="start-best-time">--</span>　成就 <span id="start-ach-count">已解鎖 0/0</span></div>
+  </div>
+
+  <!-- 勝利畫面 -->
+  <div id="win-screen" style="display:none;">
+    <canvas id="fw-canvas"></canvas>
+    <div class="win-icon">勝</div>
+    <h1>抵達終點！</h1>
+    <div class="subtitle">你已逃出迷宮</div>
+    <div class="win-stats" id="win-stats"></div>
+    <button id="restart-btn">再玩一次</button>
+  </div>
+
+  <!-- 死亡畫面 -->
+  <div id="death-screen">
+    <h1>你已死亡</h1>
+    <div class="subtitle">冒險終止</div>
+    <div class="death-summary" id="death-summary">
+      <div class="death-row"><span class="death-k">死因：</span><span class="death-v" id="death-cause">--</span></div>
+      <div class="death-row"><span class="death-k">存活：</span><span class="death-v" id="death-time">--</span></div>
+      <div class="death-row"><span class="death-k">擊殺：</span><span class="death-v" id="death-kills">--</span></div>
+      <div class="death-row"><span class="death-k">寶石：</span><span class="death-v" id="death-gems">--</span></div>
+    </div>
+    <div class="death-stats" id="death-stats"></div>
+    <div class="death-btns">
+      <button class="death-btn retry" id="death-retry-btn">重新開始</button>
+      <button class="death-btn menu" id="death-menu-btn">返回主選單</button>
+    </div>
+  </div>
+
+  <!-- 暫停選單 -->
+  <div id="pause-overlay" style="display:none;">
+    <div class="pause-panel" id="pause-panel">
+      <h2>遊戲暫停</h2>
+      <button class="pause-btn primary" id="resume-btn">繼續遊戲</button>
+      <button class="pause-btn" id="settings-btn">設定</button>
+      <button class="pause-btn" id="ach-pause-btn">成就與統計</button>
+      <button class="pause-btn" id="pause-restart-btn">重新開始</button>
+      <button class="pause-btn danger" id="back-editor-btn" style="display:none;">返回編輯器</button>
+      <button class="pause-btn danger" id="pause-menu-btn">返回主選單</button>
+      <details style="margin-top:10px;text-align:left;font-size:13px;color:#bcd;border:1px solid #334;border-radius:6px;padding:6px 10px;background:rgba(0,0,0,0.25);">
+        <summary style="cursor:pointer;font-weight:bold;color:#8df;outline:none;">操作說明</summary>
+        <div style="margin-top:6px;line-height:1.7;">
+          <div>移動：W / A / S / D　或方向鍵</div>
+          <div>攻擊：滑鼠左鍵　或　空白鍵</div>
+          <div>衝刺：Q　或　雙擊 Shift</div>
+          <div>道具：1 護盾／2 手雷／3 炮彈／4 霜雷／5 回溯</div>
+          <div>手電筒：F　切換；滑桿調強度</div>
+          <div>小地圖：M　切換顯示</div>
+          <div>上帝視角：G　切換</div>
+          <div>能量彈：E　發射</div>
+          <div>蹲下：C　切換潛行</div>
+          <div>暫停：Esc</div>
+        </div>
+      </details>
+    </div>
+    <div class="settings-panel" id="settings-panel" style="display:none;">
+      <h2>設定</h2>
+      <!-- v3.0：設定面板邏輯分組（僅重排既有節點，未增刪設定項） -->
+      <div class="settings-group-title">顯示</div>
+      <div class="setting-row">
+        <label>視野 FOV</label>
+        <input type="range" id="set-fov" min="60" max="100" step="1" value="60">
+        <span class="setting-value" id="set-fov-val">60°</span>
+      </div>
+      <div class="setting-row" id="quality-row">
+        <label>渲染品質</label>
+        <select id="set-quality">
+          <option value="low">低</option>
+          <option value="medium">中</option>
+          <option value="high">高</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>字體大小</label>
+        <select id="set-fontsize">
+          <option value="small">小</option>
+          <option value="medium">中</option>
+          <option value="large">大</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>螢幕特效</label>
+        <select id="set-screeneffects">
+          <option value="on">開啟</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>顯示 FPS</label>
+        <select id="set-fps">
+          <option value="on">開啟</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>自動品質</label>
+        <select id="set-autoquality">
+          <option value="off">關閉</option>
+          <option value="on">開啟</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>粒子密度</label>
+        <div class="pd-group">
+          <button class="pd-btn" id="pd-low" data-value="low">低</button>
+          <button class="pd-btn" id="pd-med" data-value="medium">中</button>
+          <button class="pd-btn" id="pd-high" data-value="high">高</button>
+        </div>
+      </div>
+      <div class="settings-group-title">音效</div>
+      <div class="setting-row">
+        <label>音效</label>
+        <select id="set-sound">
+          <option value="on">開啟</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <!-- v2.4：音效分軌三條音量滑桿 -->
+      <div class="setting-row">
+        <label>音樂音量</label>
+        <input type="range" id="set-musicvol" min="0" max="1" step="0.05" value="1.0">
+        <span class="setting-value" id="set-musicvol-val">100%</span>
+      </div>
+      <div class="setting-row">
+        <label>音效音量</label>
+        <input type="range" id="set-sfxvol" min="0" max="1" step="0.05" value="1.0">
+        <span class="setting-value" id="set-sfxvol-val">100%</span>
+      </div>
+      <div class="setting-row">
+        <label>環境音量</label>
+        <input type="range" id="set-envvol" min="0" max="1" step="0.05" value="1.0">
+        <span class="setting-value" id="set-envvol-val">100%</span>
+      </div>
+      <div class="settings-group-title">操控</div>
+      <div class="setting-row">
+        <label>滑鼠靈敏度</label>
+        <input type="range" id="set-sensitivity" min="0.3" max="6.0" step="0.1" value="1.0">
+        <span class="setting-value" id="set-sensitivity-val">1.0x</span>
+      </div>
+      <div class="setting-row" style="justify-content:space-between;padding:0 6px;font-size:12px;opacity:0.8;margin-top:-6px;">
+        <span>低</span><span>中</span><span>高</span><span>極高</span>
+      </div>
+      <div class="settings-group-title">無障礙</div>
+      <div class="setting-row">
+        <label>色盲模式</label>
+        <!-- v2.4：擴充為四選一 off / protan 紅弱 / deutan 綠弱 / tritan 藍弱 -->
+        <select id="set-colorblind">
+          <option value="off">關閉</option>
+          <option value="protan">紅色弱視</option>
+          <option value="deutan">綠色弱視</option>
+          <option value="tritan">藍色弱視</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>高對比模式</label>
+        <select id="set-highcontrast">
+          <option value="off">關閉</option>
+          <option value="on">開啟</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>減少動效</label>
+        <select id="set-reducemotion">
+          <option value="off">關閉</option>
+          <option value="on">開啟</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>提示訊息時長</label>
+        <select id="set-toastduration">
+          <option value="1000">短（1 秒）</option>
+          <option value="1500">中（1.5 秒）</option>
+          <option value="2500">長（2.5 秒）</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>重置教學提示</label>
+        <button id="set-reset-tut" style="background:rgba(68,170,255,0.15);border:1px solid #4af;color:#cdf;padding:5px 12px;border-radius:4px;font-family:inherit;font-size:13px;cursor:pointer;">重置</button>
+      </div>
+      <div class="settings-group-title">內容與模式</div>
+      <div class="setting-row">
+        <label>日夜循環</label>
+        <select id="set-daynight">
+          <option value="on">開啟</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>血月事件</label>
+        <select id="set-bloodmoon">
+          <option value="on">開啟</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <!-- v3.0：新事件開關 -->
+      <div class="setting-row">
+        <label>隕石雨事件</label>
+        <select id="set-meteor">
+          <option value="on">開啟</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>日蝕事件</label>
+        <select id="set-eclipse">
+          <option value="on">開啟</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <!-- v4.0：寶箱哥布林事件開關 -->
+      <div class="setting-row">
+        <label>寶箱哥布林</label>
+        <select id="set-goblin">
+          <option value="on">開啟</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <!-- v5.0：豐收光環事件開關 -->
+      <div class="setting-row">
+        <label>豐收光環</label>
+        <select id="set-goldrush">
+          <option value="on">開啟</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>學習模式</label>
+        <select id="set-learning">
+          <option value="off">關閉</option>
+          <option value="on">開啟</option>
+        </select>
+      </div>
+      <button class="pause-btn primary" id="settings-back" style="margin-top:18px;">返回</button>
+    </div>
+  </div>
+
+  <!-- 上帝視角（2D 俯視全圖 / 可縮放 3D 立體） -->
+  <div id="god-view" style="display:none;">
+    <canvas id="god-canvas"></canvas>
+    <div class="god-controls">
+      <button class="god-btn" id="god-exit" type="button">← 返回</button>
+      <button class="god-btn" id="god-zoom-out" type="button">−</button>
+      <span id="god-zoom-label">100%</span>
+      <button class="god-btn" id="god-zoom-in" type="button">+</button>
+      <button class="god-btn" id="god-reset" type="button">重置</button>
+    </div>
+    <div class="god-tip">上帝視角 — 左右拖曳轉動視角・滾輪／雙指縮放・WASD 仍可操控角色・按 G、Esc 或點返回退出</div>
+  </div>
+
+  <!-- 地圖編輯器 -->
+  <div id="editor-screen" style="display:none;">
+    <div class="editor-header">
+      <h2>地圖編輯器</h2>
+      <div class="mode-toggle" id="editor-mode-toggle">
+        <button data-mode="tile" class="active">地圖</button>
+        <button data-mode="entity">實體</button>
+      </div>
+      <div class="editor-tools" id="tile-tools">
+        <button class="tool-btn active" data-tool="wall" title="放置牆壁">牆</button>
+        <button class="tool-btn" data-tool="erase" title="擦除">擦除</button>
+        <button class="tool-btn" data-tool="start" title="設置起點">起點</button>
+        <button class="tool-btn" data-tool="end" title="設置終點">終點</button>
+        <button class="tool-btn" data-tool="spike" title="放置尖刺陷阱">尖刺</button>
+        <button class="tool-btn" data-tool="door" title="放置鎖門">鎖門</button>
+        <button class="tool-btn" data-tool="bars" title="放置欄杆（障礙物）">欄杆</button>
+        <button class="tool-btn" data-tool="ice" title="放置冰面（滑行地板）">冰面</button>
+        <button class="tool-btn" data-tool="crumble" title="放置崩落地板（踏上後碎裂）">崩落</button>
+        <button class="tool-btn" data-tool="mire" title="放置積水（減速地形，無法衝刺）">積水</button>
+        <button class="tool-btn" data-tool="boost" title="放置加速地板（移動 ×1.55）">加速</button>
+        <button class="tool-btn" data-tool="fill" title="填充（油漆桶）">填充</button>
+        <button class="tool-btn" data-tool="select" title="選擇區域">選擇</button>
+        <button class="tool-btn" data-tool="rect" title="拖曳畫矩形（牆/依筆刷值）">矩形</button>
+        <button class="tool-btn" data-tool="line" title="拖曳畫直線（牆/依筆刷值）">直線</button>
+      </div>
+      <div class="editor-tools" id="entity-tools" style="display:none;">
+        <button class="tool-btn entity-tool active" data-etool="enemy" title="敵人出生點">敵人</button>
+        <button class="tool-btn entity-tool" data-etool="item" title="道具出生點">道具</button>
+        <button class="tool-btn entity-tool" data-etool="key" title="鑰匙出生點">鑰匙</button>
+        <button class="tool-btn entity-tool" data-etool="gem" title="寶石出生點">寶石</button>
+        <button class="tool-btn entity-tool" data-etool="tele" title="傳送點（成對）">傳送</button>
+      </div>
+      <div class="editor-actions">
+        <div class="brush-group" title="筆刷大小">
+          <button class="brush-btn active" data-brush="1">1x1</button>
+          <button class="brush-btn" data-brush="2">2x2</button>
+          <button class="brush-btn" data-brush="3">3x3</button>
+          <button class="brush-btn" data-brush="4">4x4</button>
+          <button class="brush-btn" data-brush="5">5x5</button>
+          <label class="brush-slider-label" title="筆刷大小滑桿（1-5）">大小
+            <input type="range" id="brush-size-slider" min="1" max="5" step="1" value="1">
+          </label>
+        </div>
+        <div class="brush-group" title="筆刷形狀">
+          <button class="brush-shape-btn active" data-shape="square" title="方形筆刷">方</button>
+          <button class="brush-shape-btn" data-shape="circle" title="圓形筆刷">圓</button>
+        </div>
+        <button id="editor-undo" class="icon-btn" title="撤銷 (Ctrl+Z)">撤銷</button>
+        <button id="editor-redo" class="icon-btn" title="重做 (Ctrl+Y)">重做</button>
+        <button id="editor-random" class="icon-btn" title="隨機生成迷宮">隨機</button>
+        <select id="map-size-select">
+          <option value="16">16 x 16</option>
+          <option value="20">20 x 20</option>
+          <option value="24" selected>24 x 21</option>
+          <option value="32">32 x 32</option>
+        </select>
+        <button id="editor-clear">清空</button>
+        <button id="editor-default">預設</button>
+        <button id="editor-template">模板</button>
+        <button id="editor-layers">圖層</button>
+        <button id="editor-saveslot">存檔槽</button>
+        <button id="editor-preview3d" title="切換 3D 預覽">3D預覽</button>
+        <button id="editor-export" title="匯出 JSON">匯出</button>
+        <button id="editor-import" title="匯入 JSON">匯入</button>
+        <button id="editor-export-img" title="將目前地圖匯出為 PNG 圖片">匯出圖片</button>
+        <button id="editor-test" title="測試遊玩（不儲存）">測試</button>
+        <button id="editor-save">儲存並遊玩</button>
+        <button id="editor-back">返回</button>
+      </div>
+    </div>
+    <div class="editor-grid-wrap">
+      <canvas id="editor-canvas"></canvas>
+      <div id="preview3d-wrap">
+        <div class="pv-label">3D 預覽（拖動旋轉）</div>
+        <canvas id="preview3d" width="200" height="150"></canvas>
+      </div>
+      <div id="editor-props"></div>
+    </div>
+    <div id="editor-stats" style="text-align:center;color:#8ad;font-size:12px;padding:4px;letter-spacing:1px;">地圖統計</div>
+    <div id="editor-legend" style="text-align:center;color:#789;font-size:11px;padding:2px;letter-spacing:1px;">
+      <span style="display:inline-block;width:10px;height:10px;background:#4a6a9a;border:1px solid #333;vertical-align:middle;"></span> 牆
+      &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#15151f;border:1px solid #333;vertical-align:middle;"></span> 空地
+      &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#f55;vertical-align:middle;"></span> 尖刺
+      &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#a75;vertical-align:middle;"></span> 鎖門
+      &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#fd4;border-radius:50%;vertical-align:middle;"></span> 鑰匙
+      &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#4f4;vertical-align:middle;"></span> 起點
+      &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#fc0;vertical-align:middle;"></span> 終點
+      &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#f44;border-radius:50%;vertical-align:middle;"></span> 敵人
+      &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#fa0;vertical-align:middle;"></span> 道具
+      &nbsp;<span style="display:inline-block;width:10px;height:10px;background:#b6f;border-radius:50%;vertical-align:middle;"></span> 傳送點
+    </div>
+    <div class="editor-hint">
+      點擊或拖動繪製 &nbsp;|&nbsp; 左鍵放置 / 右鍵擦除 &nbsp;|&nbsp; 實體模式點擊放置，右鍵刪除 &nbsp;|&nbsp; 選擇工具可 Ctrl+C/X/V 複製貼上
+    </div>
+  </div>
+
+  <!-- JSON 匯出/匯入彈窗 -->
+  <div id="io-modal">
+    <div class="io-panel">
+      <h3 id="io-title">匯出地圖</h3>
+      <textarea id="io-textarea" spellcheck="false"></textarea>
+      <div id="io-msg"></div>
+      <div class="io-btns">
+        <button id="io-copy">複製</button>
+        <button id="io-download" style="display:none;">下載 .json</button>
+        <button id="io-load" style="display:none;">載入</button>
+        <button id="io-close">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 編輯器通用彈窗（模板 / 存檔槽） -->
+  <div id="editor-modal">
+    <div class="io-panel">
+      <h3 id="em-title">標題</h3>
+      <div id="em-body"></div>
+      <div class="io-btns">
+        <button id="em-close">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 首次教學提示覆蓋層 -->
+  <div id="tutorial-overlay">
+    <div class="tutorial-card">
+      <h2>操作說明</h2>
+      <div class="tut-rows" id="tut-rows"></div>
+      <button class="tut-start-btn" id="tut-start-btn">開始遊戲</button>
+    </div>
+  </div>
+
+  <!-- v2.4：分步任務引導教學橫幅（不阻擋遊戲操作，僅底部提示） -->
+  <div id="step-tutorial">
+    <span id="step-tut-text"></span>
+    <button id="step-tut-skip">略過</button>
+  </div>
+
+  <!-- 載入 / 生成進度提示 -->
+  <div id="loading-overlay">
+    <div class="loading-spinner"></div>
+    <div class="loading-text" id="loading-text">生成迷宮中...</div>
+  </div>
+</div>
+  <script src="js/core/01-state.js"></script>
+  <script src="js/core/02-data.js"></script>
+  <script src="js/features/03-goblin.js"></script>
+  <script src="js/features/04-endless.js"></script>
+  <script src="js/features/05-stealth-hunt.js"></script>
+  <script src="js/features/06-tower.js"></script>
+  <script src="js/features/07-escape.js"></script>
+  <script src="js/features/08-game-state.js"></script>
+  <script src="js/features/09-path-touch.js"></script>
+  <script src="js/features/10-god-texture.js"></script>
+  <script src="js/features/11-render.js"></script>
+  <script src="js/features/12-minimap.js"></script>
+  <script src="js/features/13-move-audio.js"></script>
+  <script src="js/ui/14-hud.js"></script>
+  <script src="js/ui/15-damage-death.js"></script>
+  <script src="js/features/16-enemies.js"></script>
+  <script src="js/features/17-combat.js"></script>
+  <script src="js/features/18-update.js"></script>
+  <script src="js/features/19-crumble.js"></script>
+  <script src="js/features/20-inventory.js"></script>
+  <script src="js/ui/21-menu-settings.js"></script>
+  <script src="js/editor/22-editor.js"></script>
+  <script src="js/editor/23-save-template.js"></script>
+  <script src="js/editor/24-editor-io.js"></script>
+  <script src="js/ui/25-achievement-stats.js"></script>
+  <script src="js/features/26-weather.js"></script>
+  <script src="js/features/27-fx.js"></script>
+  <script src="js/ui/28-panels.js"></script>
+  <script src="js/bootstrap/28-exports.js"></script>
+  <script src="js/bootstrap/29-bootstrap.js"></script>
 </body>
 </html>
